@@ -291,6 +291,8 @@ details.settings summary { padding: 12px 14px; font-family: var(--font-display);
 .set-body ul { margin: 0; padding-left: 18px; color: var(--muted); }
 .set-body p { margin: 0; color: var(--muted); }
 .set-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+#backup-found { align-items: center; margin-top: 8px; }
+#backup-info { flex: 1 1 100%; font-weight: 600; }
 
 /* Shift editor */
 dialog { background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 0; width: min(440px, calc(100vw - 32px)); }
@@ -404,6 +406,20 @@ fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
           <button type="button" class="btn danger" id="clear-all" data-confirm>Clear the whole plan</button>
         </div>
         <p>Uncross keeps the plan and resets the dabs for a new week.</p>
+      </div>
+      <div>
+        <h3>Backup and move</h3>
+        <div class="set-actions">
+          <button type="button" class="btn" id="backup-save">Save backup file</button>
+          <button type="button" class="btn" id="backup-load">Load backup file</button>
+          <input type="file" id="backup-file" accept=".json,application/json" hidden>
+        </div>
+        <p>A backup file holds the whole plan and settings. Save it on one device and load it on another to move the plan across.</p>
+        <div class="set-actions" id="backup-found" role="status" hidden>
+          <span id="backup-info"></span>
+          <button type="button" class="btn danger" id="backup-apply">Replace the plan here</button>
+          <button type="button" class="btn" id="backup-cancel">Cancel</button>
+        </div>
       </div>
     </div>
   </details>
@@ -888,20 +904,48 @@ function buildPdf() {
 }
 // The viewer's save prompt, fetched once at start so the click itself can call it.
 let downloads = null;
-function savePdf() {
-  const blob = new Blob([buildPdf()], { type: 'application/pdf' }), name = 'rota-plan.pdf';
+function saveFile(name, blob, done) {
   if (downloads) {
     downloads.save({ filename: name, data: blob }).then(
-      () => setStatus('PDF saved'),
-      e => setStatus(e && e.code === 'declined' ? 'PDF not saved' : 'The PDF could not be saved here'));
+      () => setStatus(done),
+      e => setStatus(e && e.code === 'declined' ? 'File not saved' : 'The file could not be saved here'));
     return;
   }
-  if (window.claude && typeof window.claude.use === 'function') { setStatus('The PDF is not available in this view'); return; }
+  if (window.claude && typeof window.claude.use === 'function') { setStatus('Saving files is not available in this view'); return; }
   // Outside the viewer: an ordinary browser download.
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob); a.download = name;
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+function savePdf() { saveFile('rota-plan.pdf', new Blob([buildPdf()], { type: 'application/pdf' }), 'PDF saved'); }
+
+// ---------- Backup and move ----------
+// A backup is the saved plan as a JSON file. Loading one goes through normalize(), like any stored data.
+function saveBackup() { saveFile('rota-backup.json', new Blob([JSON.stringify(state)], { type: 'application/json' }), 'Backup saved'); }
+let pendingBackup = null;
+function showBackup(text) {
+  $('backup-info').textContent = text;
+  $('backup-apply').hidden = !pendingBackup;
+  $('backup-found').hidden = false;
+}
+function readBackup(file) {
+  pendingBackup = null;
+  if (file.size > 2000000) { showBackup('That file is too big to be a Rota Bingo backup.'); return; }
+  file.text().then(txt => {
+    let raw = null;
+    try { raw = JSON.parse(txt); } catch (e) { /* not JSON */ }
+    if (!raw || typeof raw !== 'object' || raw.v !== 1 || !Array.isArray(raw.lines)) { showBackup('That file is not a Rota Bingo backup.'); return; }
+    pendingBackup = normalize(raw);
+    const shifts = pendingBackup.lines.reduce((a, l) => a + Object.keys(l.shifts).length, 0);
+    showBackup('Backup read: ' + pendingBackup.lines.length + ' lines, ' + shifts + ' shifts. Loading it replaces the plan on this device.');
+  }, () => showBackup('That file could not be read.'));
+}
+function applyBackup() {
+  if (!pendingBackup) return;
+  state = pendingBackup; pendingBackup = null; undo = null;
+  $('backup-found').hidden = true;
+  syncSettings(); touch();
 }
 
 function renderTabs() {
@@ -1188,6 +1232,10 @@ document.addEventListener('click', ev => {
   }
   if (t.id === 'clip-clear') { clip = null; showClip(); return; }
   if (t.id === 'pdf-btn') { savePdf(); return; }
+  if (t.id === 'backup-save') { saveBackup(); return; }
+  if (t.id === 'backup-load') { $('backup-file').click(); return; }
+  if (t.id === 'backup-apply') { applyBackup(); return; }
+  if (t.id === 'backup-cancel') { pendingBackup = null; $('backup-found').hidden = true; return; }
   if (t.id === 'w-add') {
     state.work.sections.push({ name: '', mins: 0, pallets: [0, 0, 0, 0, 0, 0, 0] }); touch();
     const el = document.querySelector('[data-wname="' + (state.work.sections.length - 1) + '"]'); if (el) el.focus();
@@ -1210,6 +1258,7 @@ document.addEventListener('toggle', ev => {
 }, true);
 document.addEventListener('change', ev => {
   const t = ev.target;
+  if (t.id === 'backup-file') { const f = t.files && t.files[0]; t.value = ''; if (f) readBackup(f); return; }
   if (t.dataset && t.dataset.done) {
     const [id, d] = t.dataset.done.split(':'), l = findLine(id);
     if (l && l.shifts[d]) { l.shifts[d].done = t.checked; t.closest('.chip, .bar, .orow').classList.toggle('done', t.checked); changed(); updateNumbers(); }
