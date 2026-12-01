@@ -1,0 +1,1252 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<style>html,body{margin:0}</style>
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>Rota Bingo</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* Layout: one working sheet. A strip of labour numbers on top, then a week grid of role lines by day.
+   Day tabs swap the grid for an hour-by-hour timeline. Every shift carries a dabber to cross it off. */
+:root {
+  --bg: #EDF0F5;
+  --surface: #FFFFFF;
+  --sunken: #E2E7EF;
+  --ink: #172033;
+  --muted: #56627A;
+  --line: #CDD5E1;
+  --accent: #C4195A;
+  --accent-ink: #FFFFFF;
+  --sm: #5546BD;
+  --dm: #0A7A81;
+  --sh: #9A5B08;
+  --cs: #2466AD;
+  --nf: #667A12;
+  --good: #17753F;
+  --bad: #BD2F1C;
+  --font-display: "Barlow Semi Condensed", "Arial Narrow", system-ui, sans-serif;
+  --font-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #10141B; --surface: #19202B; --sunken: #0B0F15; --ink: #E7ECF3; --muted: #9AA6B8; --line: #2E3848;
+    --accent: #FF6C9F; --accent-ink: #1C0610;
+    --sm: #AEA1FF; --dm: #55CDD3; --sh: #EDB05C; --cs: #80B9F1; --nf: #C3D66A;
+    --good: #62CF90; --bad: #FF8A78;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #10141B; --surface: #19202B; --sunken: #0B0F15; --ink: #E7ECF3; --muted: #9AA6B8; --line: #2E3848;
+  --accent: #FF6C9F; --accent-ink: #1C0610;
+  --sm: #AEA1FF; --dm: #55CDD3; --sh: #EDB05C; --cs: #80B9F1; --nf: #C3D66A;
+  --good: #62CF90; --bad: #FF8A78;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--ink);
+  font-family: var(--font-body); font-size: 14px; line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+}
+.wrap {
+  max-width: 1240px; margin: 0 auto; padding-block: 20px 48px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: flex; flex-direction: column; gap: 16px;
+}
+h1, h2, h3 { font-family: var(--font-display); margin: 0; text-wrap: balance; }
+h1 { font-size: 30px; font-weight: 700; letter-spacing: 0.01em; line-height: 1.1; }
+h2 { font-size: 22px; font-weight: 600; }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 16px; }
+.top p { margin: 0; color: var(--muted); max-width: 65ch; }
+.top .grow { flex: 1 1 320px; min-width: 0; }
+#status { color: var(--muted); font-size: 12px; min-height: 1em; }
+
+.banner {
+  display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center;
+  background: color-mix(in srgb, var(--accent) 10%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--line));
+  padding: 10px 12px; border-radius: 6px;
+}
+.banner span { flex: 1 1 260px; min-width: 0; }
+
+.btn {
+  background: var(--surface); border: 1px solid var(--line); border-radius: 5px;
+  padding: 6px 12px; font-weight: 500;
+}
+.btn:hover { border-color: var(--muted); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.btn.danger { color: var(--bad); }
+.btn[data-armed] { background: var(--bad); border-color: var(--bad); color: var(--surface); }
+
+/* Numbers strip */
+.summary {
+  background: var(--surface); border: 1px solid var(--line); border-radius: 6px;
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+}
+.fig { padding: 12px 14px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); margin: 0 -1px -1px 0; min-width: 0; }
+.fig .k { font-size: 11px; text-transform: uppercase; letter-spacing: 0.07em; color: var(--muted); font-weight: 600; }
+.fig .v { font-family: var(--font-display); font-size: 30px; font-weight: 600; line-height: 1.15; }
+.fig .s { font-size: 12px; color: var(--muted); }
+.fig.good .v { color: var(--good); }
+.fig.bad .v { color: var(--bad); }
+.prog { height: 6px; background: var(--sunken); border-radius: 3px; overflow: hidden; margin-top: 6px; }
+.prog i { display: block; height: 100%; width: 0; background: var(--accent); }
+.summary-wrap { overflow: hidden; border-radius: 6px; }
+
+/* View tabs */
+.tabs { display: flex; gap: 4px; overflow-x: auto; padding-bottom: 2px; }
+.tab {
+  background: transparent; border: 1px solid transparent; border-radius: 5px;
+  padding: 6px 12px; font-family: var(--font-display); font-size: 17px; font-weight: 600;
+  color: var(--muted); white-space: nowrap; display: flex; align-items: baseline; gap: 6px;
+}
+.tab small { font-family: var(--font-body); font-size: 11px; font-weight: 500; }
+.tab:hover { color: var(--ink); }
+.tab[aria-pressed="true"] { background: var(--surface); border-color: var(--line); color: var(--ink); }
+
+#work[inert] { opacity: 0.55; }
+.scroll { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; }
+
+/* Rest-rule warnings */
+.warns { background: color-mix(in srgb, var(--bad) 9%, var(--surface)); border: 1px solid color-mix(in srgb, var(--bad) 45%, var(--line)); border-radius: 6px; padding: 10px 12px; margin-bottom: 12px; }
+.warns strong { color: var(--bad); }
+.warns ul { margin: 4px 0 0; padding-left: 18px; }
+
+/* Week grid */
+table.grid { border-collapse: collapse; width: 100%; min-width: 1060px; table-layout: fixed; }
+.grid th.corner { width: 142px; }
+.grid thead th.tot { width: 62px; }
+.grid th, .grid td { border-bottom: 1px solid var(--line); border-right: 1px solid var(--line); padding: 4px; text-align: center; vertical-align: top; }
+.grid tr > :last-child { border-right: 0; }
+.grid thead th { padding: 0; background: var(--surface); }
+.grid thead th.corner, .grid thead th.tot { padding: 8px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.07em; color: var(--muted); }
+.grid th[scope="row"], .grid th.corner {
+  position: sticky; left: 0; z-index: 1; background: var(--surface);
+  text-align: left; font-weight: 500;
+}
+.dayhead { width: 100%; background: transparent; border: 0; padding: 8px 4px; font-family: var(--font-display); font-size: 18px; font-weight: 600; }
+.dayhead:hover { color: var(--accent); }
+.nums th[scope="row"] { color: var(--muted); font-size: 12px; padding: 6px 8px; vertical-align: middle; }
+.nums td { vertical-align: middle; padding: 5px 4px; }
+.nums td.good { color: var(--good); font-weight: 600; }
+.nums td.bad { color: var(--bad); font-weight: 600; }
+.grid td.tot, .nums td:last-child { font-weight: 600; background: color-mix(in srgb, var(--sunken) 45%, var(--surface)); vertical-align: middle; min-width: 64px; }
+input.units {
+  width: 100%; min-width: 0; max-width: 110px; text-align: center; padding: 5px 4px;
+  background: var(--bg); border: 1px solid var(--line); border-radius: 4px;
+}
+.grp th { background: var(--sunken); text-align: left; padding: 6px 8px; }
+.grp-in { position: sticky; left: 8px; display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.grp-t { font-family: var(--font-display); font-size: 16px; font-weight: 600; letter-spacing: 0.02em; margin-right: 6px; }
+.add { background: var(--surface); border: 1px dashed var(--muted); border-radius: 4px; padding: 2px 9px; font-size: 12px; font-weight: 500; }
+.add:hover { border-style: solid; }
+.empty td { color: var(--muted); text-align: left; padding: 10px 8px; }
+.empty td span { position: sticky; left: 8px; }
+
+.role-SM { --rc: var(--sm); } .role-DM { --rc: var(--dm); } .role-SH { --rc: var(--sh); } .role-CS { --rc: var(--cs); } .role-NF { --rc: var(--nf); }
+.lh { display: flex; align-items: center; gap: 7px; padding: 6px 4px; }
+.dot { width: 10px; height: 10px; border-radius: 2px; background: var(--rc); flex: none; }
+.ln { flex: 1; min-width: 0; font-weight: 600; }
+.rm { background: transparent; border: 0; color: var(--muted); font-size: 16px; line-height: 1; padding: 2px 5px; border-radius: 4px; }
+.rm:hover { color: var(--bad); }
+.rm[data-armed] { background: var(--bad); color: var(--surface); font-size: 11px; font-weight: 600; }
+
+.plus { width: 100%; min-height: 54px; background: transparent; border: 1px dashed transparent; border-radius: 4px; color: var(--muted); font-size: 18px; }
+.plus:hover { border-color: var(--line); color: var(--ink); background: var(--bg); }
+
+.chip, .bar {
+  display: flex; align-items: center; gap: 4px;
+  background: color-mix(in srgb, var(--rc) 15%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--rc) 45%, var(--surface));
+  border-radius: 4px;
+}
+.chip { padding: 3px 5px 3px 0; min-height: 54px; }
+.chip-main, .bar-main { flex: 1; min-width: 0; background: transparent; border: 0; text-align: left; padding: 3px 4px 3px 7px; display: flex; flex-direction: column; gap: 1px; }
+.ct { font-size: 13px; font-weight: 600; white-space: nowrap; color: color-mix(in srgb, var(--rc) 65%, var(--ink)); }
+.cm { font-size: 11px; color: var(--muted); }
+.bar .cm { white-space: nowrap; }
+.tag { align-self: flex-start; font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; background: var(--rc); color: var(--surface); padding: 0 5px; border-radius: 3px; }
+.rest { font-size: 11px; font-weight: 600; color: var(--bad); white-space: nowrap; }
+.unc { border-style: dashed; }
+.breach { border-color: var(--bad); box-shadow: inset 0 0 0 1px var(--bad); }
+.done .ct, .done .cm { text-decoration: line-through; opacity: 0.55; }
+.done { background: color-mix(in srgb, var(--rc) 6%, var(--surface)); }
+
+/* The dabber: a round checkbox that fills like a bingo dab */
+.dab {
+  appearance: none; -webkit-appearance: none; flex: none; margin: 0;
+  width: 24px; height: 24px; border: 2px solid color-mix(in srgb, var(--accent) 55%, var(--surface));
+  border-radius: 50%; background: var(--surface); cursor: pointer;
+}
+.dab:hover { border-color: var(--accent); }
+.dab:checked {
+  background: radial-gradient(circle at 38% 34%, color-mix(in srgb, var(--accent) 70%, var(--surface)) 0 22%, var(--accent) 60%);
+  border-color: var(--accent); border-radius: 47% 53% 51% 49% / 52% 48% 53% 47%; transform: scale(1.08) rotate(-8deg);
+}
+
+/* Start order: one drop-down per day, shifts listed earliest start first */
+.tabs .pdf { margin-left: auto; flex: none; align-self: center; white-space: nowrap; }
+.order { display: grid; gap: 8px; }
+.oday { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+.oday summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; padding: 10px 14px; cursor: pointer; list-style: none; }
+.oday summary::-webkit-details-marker { display: none; }
+.oday summary::before { content: "\25B8"; color: var(--muted); width: 12px; }
+.oday[open] summary::before { content: "\25BE"; }
+.oday summary:hover { background: var(--bg); }
+.oday-n { font-family: var(--font-display); font-size: 19px; font-weight: 600; min-width: 104px; }
+.oday-c { color: var(--muted); font-size: 13px; }
+.otab { width: 100%; min-width: 520px; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.otab th { text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: 0.07em; color: var(--muted); padding: 6px 14px; border-top: 1px solid var(--line); }
+.otab td { padding: 7px 14px; border-top: 1px solid var(--line); vertical-align: middle; }
+.otab .os { font-weight: 600; font-size: 15px; }
+.otab .oe small { color: var(--muted); }
+.otab .who { display: flex; align-items: center; gap: 7px; font-weight: 600; }
+.otab .who .tag { align-self: center; }
+.otab .oband td { background: var(--sunken); color: var(--muted); font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.07em; padding: 4px 14px; }
+.orow.done { background: transparent; }
+.orow.done td:not(:last-child) { text-decoration: line-through; opacity: 0.55; }
+
+/* Deliveries: pallets per section per day, turned into hours of work */
+.workhead { margin-bottom: 10px; }
+.workhead h2 { margin: 0 0 2px; font-family: var(--font-display); font-size: 22px; font-weight: 600; }
+.workhead p { margin: 0; color: var(--muted); max-width: 75ch; }
+.wgrid th.corner { width: 200px; }
+.wgrid thead th.wh { padding: 8px 4px; font-family: var(--font-display); font-size: 16px; font-weight: 600; }
+.wgrid thead th.wm { width: 104px; padding: 8px 4px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+.wgrid td { vertical-align: middle; }
+.wname {
+  flex: 1; width: 100%; min-width: 0; padding: 5px 6px; border: 1px solid var(--line); border-radius: 4px;
+  background: var(--surface); color: var(--ink); font: inherit; font-weight: 600;
+}
+.wgrid .nums td { font-variant-numeric: tabular-nums; }
+.wgrid .nums tr.wkey th[scope="row"], .wgrid .nums tr.wkey td { font-weight: 600; color: var(--ink); font-size: 14px; }
+.wgrid .nums tr.wkey td.bad { color: var(--bad); }
+.workbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 22px; margin-top: 10px; }
+.workbar label { display: flex; align-items: center; gap: 8px; color: var(--muted); }
+.workbar input.units { width: 72px; }
+
+/* Prod check: actual units and hours used give the productivity achieved. Laid out for a phone first. */
+.prod { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; max-width: 560px; overflow: hidden; }
+.prow { display: grid; grid-template-columns: 50px minmax(0, 1fr) minmax(0, 1fr) 92px; gap: 8px; align-items: center; padding: 8px 12px; border-top: 1px solid var(--line); }
+.prow:first-child { border-top: 0; }
+.phead { font-size: 11px; text-transform: uppercase; letter-spacing: 0.07em; color: var(--muted); }
+.phead span:last-child { text-align: right; }
+.pday { font-family: var(--font-display); font-size: 18px; font-weight: 600; }
+.prow input.units { max-width: none; font-size: 16px; padding: 8px 6px; }
+.ptot { text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; }
+.pres { text-align: right; line-height: 1.15; }
+.pres b { display: block; font-family: var(--font-display); font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.pres small { color: var(--muted); font-size: 11px; }
+.pres.good b { color: var(--good); }
+.pres.bad b { color: var(--bad); }
+.pweek { background: color-mix(in srgb, var(--sunken) 45%, var(--surface)); }
+
+/* Day timeline */
+.daybar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; margin-bottom: 12px; }
+.daybar label { display: flex; align-items: center; gap: 8px; color: var(--muted); font-weight: 500; }
+.daybar .duty-sum { color: var(--muted); }
+.daybar .shift-sum { font-weight: 600; font-variant-numeric: tabular-nums; }
+.nums tr.cnt td { font-weight: 600; font-size: 15px; font-variant-numeric: tabular-nums; }
+.nums tr.cnt th small { display: block; font-weight: 400; font-size: 11px; }
+.tl { --lw: 132px; }
+.tl-row { display: grid; grid-template-columns: var(--lw) 1fr; border-bottom: 1px solid var(--line); }
+.tl-row:last-child { border-bottom: 0; }
+.tl-l { position: sticky; left: 0; z-index: 2; background: var(--surface); border-right: 1px solid var(--line); padding: 6px 8px; display: flex; align-items: center; gap: 7px; font-weight: 600; min-width: 0; }
+.axis .tl-l, .cover .tl-l { font-size: 11px; text-transform: uppercase; letter-spacing: 0.07em; color: var(--muted); }
+.tl-cells { display: grid; grid-template-columns: repeat(var(--h), 1fr); }
+.axis .tl-cells span { font-size: 11px; color: var(--muted); padding: 5px 0 5px 4px; border-left: 1px solid var(--line); }
+.cover .tl-cells span { position: relative; height: 40px; border-left: 1px solid var(--line); display: flex; align-items: flex-end; justify-content: center; }
+.cover .tl-cells i { position: absolute; left: 2px; right: 2px; bottom: 0; background: color-mix(in srgb, var(--cs) 30%, var(--surface)); border-radius: 2px 2px 0 0; }
+.cover .tl-cells b { position: relative; font-size: 12px; font-weight: 600; padding-bottom: 2px; }
+.tl-grp { background: var(--sunken); border-bottom: 1px solid var(--line); padding: 6px 8px; }
+.track {
+  position: relative; height: 58px;
+  background-image: linear-gradient(to right, var(--line) 1px, transparent 1px);
+  background-size: calc(100% / var(--h)) 100%;
+}
+.bar { position: absolute; top: 5px; bottom: 5px; padding-right: 4px; overflow: hidden; }
+.bar-main { overflow: hidden; flex-direction: row; flex-wrap: wrap; align-items: center; align-content: center; column-gap: 8px; row-gap: 2px; height: 100%; }
+.bar .tag { align-self: center; }
+.addbar { position: absolute; inset: 5px; background: transparent; border: 1px dashed transparent; border-radius: 4px; color: var(--muted); text-align: left; padding-left: 10px; }
+.addbar:hover { border-color: var(--line); background: var(--bg); color: var(--ink); }
+
+/* Settings */
+details.settings { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; }
+details.settings summary { padding: 12px 14px; font-family: var(--font-display); font-size: 18px; font-weight: 600; cursor: pointer; }
+.set-body { padding: 0 14px 16px; display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 18px 28px; }
+.set-body h3 { font-size: 15px; font-weight: 600; margin-bottom: 8px; }
+.set-body > div { min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.set-body label { display: flex; align-items: center; gap: 8px; }
+.set-body input[type="number"] { width: 90px; padding: 5px 6px; background: var(--bg); border: 1px solid var(--line); border-radius: 4px; }
+.set-body ul { margin: 0; padding-left: 18px; color: var(--muted); }
+.set-body p { margin: 0; color: var(--muted); }
+.set-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* Shift editor */
+dialog { background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 0; width: min(440px, calc(100vw - 32px)); }
+dialog::backdrop { background: rgb(10 14 22 / 0.5); }
+#edform { padding: 18px; display: flex; flex-direction: column; gap: 14px; }
+.fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 10px; }
+.fields label, fieldset legend { font-size: 12px; font-weight: 600; color: var(--muted); display: flex; flex-direction: column; gap: 4px; }
+.fields input, .fields select { padding: 7px 8px; background: var(--bg); border: 1px solid var(--line); border-radius: 4px; font-size: 15px; font-weight: 500; color: var(--ink); min-width: 0; width: 100%; }
+#ed-readout { margin: 0; padding: 8px 10px; background: var(--bg); border-radius: 4px; }
+fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+.daypick { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.daypick label { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--line); border-radius: 4px; padding: 4px 8px; cursor: pointer; }
+.daypick label:has(input:checked) { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--surface)); }
+.ed-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.ed-actions .sp { flex: 1; }
+/* Copy and paste */
+.chip:hover, .bar:hover { outline: 2px solid color-mix(in srgb, var(--rc) 55%, transparent); outline-offset: 1px; }
+.hint { margin: 10px 0 0; color: var(--muted); font-size: 12px; }
+.menu {
+  position: fixed; z-index: 30; min-width: 210px; padding: 4px;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 6px;
+  box-shadow: 0 8px 24px rgb(10 14 22 / 0.28); display: flex; flex-direction: column;
+}
+.menu button { display: flex; justify-content: space-between; align-items: center; gap: 18px; background: transparent; border: 0; border-radius: 4px; padding: 7px 10px; text-align: left; }
+.menu button:hover, .menu button:focus-visible { background: var(--sunken); }
+.menu kbd { font: inherit; font-size: 11px; color: var(--muted); }
+.menu .danger { color: var(--bad); }
+.clipbar {
+  position: fixed; z-index: 20; left: 50%; transform: translateX(-50%);
+  bottom: calc(12px + env(safe-area-inset-bottom, 0px)); max-width: calc(100vw - 32px);
+  display: flex; align-items: center; gap: 12px; padding: 8px 8px 8px 14px;
+  background: var(--ink); color: var(--bg); border-radius: 6px; box-shadow: 0 6px 20px rgb(10 14 22 / 0.3);
+}
+.clipbar .btn { color: var(--ink); padding: 3px 10px; }
+[hidden] { display: none !important; }
+@media (prefers-reduced-motion: no-preference) { .dab { transition: transform 0.12s ease, background 0.12s ease; } }
+</style>
+</head>
+<body>
+
+
+<div class="wrap">
+  <header class="top">
+    <div class="grow">
+      <h1>Rota Bingo</h1>
+      <p>Plan the week by role, check the hours against units, then dab each shift as you build it in Dayforce.</p>
+    </div>
+    <div id="status" role="status" aria-live="polite"></div>
+  </header>
+
+  <div class="banner" id="banner" hidden>
+    <span><strong>Example plan.</strong> The units and shifts below are made up to show how the sheet works.</span>
+    <button type="button" class="btn" id="keep-example">Keep and edit</button>
+    <button type="button" class="btn primary" id="clear-example">Clear and start mine</button>
+  </div>
+
+  <div class="summary-wrap"><section class="summary" aria-label="Labour numbers" id="summary">
+    <div class="fig" id="f-units"><div class="k">Units</div><div class="v">0</div><div class="s">&nbsp;</div></div>
+    <div class="fig" id="f-target"><div class="k">Target hours</div><div class="v">0</div><div class="s">&nbsp;</div></div>
+    <div class="fig" id="f-planned"><div class="k">Planned hours</div><div class="v">0</div><div class="s">&nbsp;</div></div>
+    <div class="fig" id="f-diff"><div class="k">Against target</div><div class="v">0</div><div class="s">&nbsp;</div></div>
+    <div class="fig" id="f-uph"><div class="k">Units per hour</div><div class="v">0</div><div class="s">&nbsp;</div></div>
+    <div class="fig" id="f-done"><div class="k">Crossed off</div><div class="v">0</div><div class="prog"><i id="prog"></i></div></div>
+  </section></div>
+
+  <nav class="tabs" id="tabs" aria-label="View"></nav>
+
+  <main id="work"><div id="view"></div>
+    <p class="hint">Right-click a shift to copy it, then right-click another day to paste. Ctrl+C, Ctrl+X and Ctrl+V work on the shift under the pointer. Delete removes it. Ctrl+Z puts the last one back.</p>
+  </main>
+
+  <details class="settings" id="settings">
+    <summary>Rules and settings</summary>
+    <div class="set-body">
+      <div>
+        <h3>Productivity</h3>
+        <label for="set-rate"><input type="number" id="set-rate" min="1" step="1"> units for 1 labour hour</label>
+        <p>Target hours for a day are its units divided by this number, rounded to the nearest half hour. The week target is the week's units divided by this number, not rounded.</p>
+      </div>
+      <div>
+        <h3>Hours that count toward productivity</h3>
+        <label for="set-sal"><input type="checkbox" id="set-sal"> Store Manager and Deputy (salaried)</label>
+        <label for="set-shift"><input type="checkbox" id="set-shift"> Shift managers</label>
+        <label for="set-clean"><input type="checkbox" id="set-clean"> Cleaner shifts</label>
+        <label for="set-nf"><input type="checkbox" id="set-nf"> Non-food shifts</label>
+        <p>CA hours always count. Shifts that do not count show a dashed edge.</p>
+      </div>
+      <div>
+        <h3>Breaks</h3>
+        <ul>
+          <li>Over 8 hours: 30 minutes</li>
+          <li>6 hours or more: 20 minutes</li>
+          <li>Over 4 hours: 15 minutes</li>
+        </ul>
+        <label for="set-brk"><input type="checkbox" id="set-brk"> Breaks are unpaid (take them off planned hours)</label>
+      </div>
+      <div>
+        <h3>Rest between shifts</h3>
+        <label for="set-rest"><input type="number" id="set-rest" min="0" max="24" step="0.5"> hours minimum</label>
+        <p>Each line is one person. A shorter gap on the same line is flagged, including Sunday night into Monday.</p>
+      </div>
+      <div>
+        <h3>Morning and late</h3>
+        <label for="set-late">A late starts at <input type="time" id="set-late" step="900"></label>
+        <p>A shift that starts before this time counts as a morning. Managers are counted. Cleaner shifts are not counted here, but their hours still count.</p>
+      </div>
+      <div>
+        <h3>Start again</h3>
+        <div class="set-actions">
+          <button type="button" class="btn" id="uncross" data-confirm>Uncross every shift</button>
+          <button type="button" class="btn danger" id="clear-all" data-confirm>Clear the whole plan</button>
+        </div>
+        <p>Uncross keeps the plan and resets the dabs for a new week.</p>
+      </div>
+    </div>
+  </details>
+</div>
+
+<div class="menu" id="menu" role="menu" hidden></div>
+<div class="clipbar" id="clipbar" role="status" hidden><span id="clip-text"></span><button type="button" class="btn" id="clip-clear">Clear</button></div>
+
+<dialog id="editor" aria-labelledby="ed-title">
+  <form id="edform" method="dialog">
+    <h2 id="ed-title">Shift</h2>
+    <div class="fields">
+      <label for="ed-start">Start<input type="time" id="ed-start" step="900" required></label>
+      <label for="ed-end">Finish<input type="time" id="ed-end" step="900" required></label>
+      <label for="ed-duty">Duty<select id="ed-duty"><option value="">General</option><option value="cleaner">Cleaner</option><option value="nonfood">Non-food</option></select></label>
+    </div>
+    <p id="ed-readout"></p>
+    <fieldset>
+      <legend>Put this shift on</legend>
+      <div class="daypick" id="ed-days"></div>
+    </fieldset>
+    <div class="ed-actions">
+      <button type="button" class="btn danger" id="ed-remove">Remove shift</button>
+      <span class="sp"></span>
+      <button type="button" class="btn" id="ed-cancel">Cancel</button>
+      <button type="submit" class="btn primary" id="ed-save">Save shift</button>
+    </div>
+  </form>
+</dialog>
+
+<script>
+(() => {
+'use strict';
+const LS_KEY = 'rota-bingo-v1';
+const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const DAYS_LONG = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+// The stored role key stays 'CS' so saved plans keep working; only the label on screen is CA.
+const ROLES = { SM: 'Store Manager', DM: 'Deputy', SH: 'Shift', CS: 'CA', NF: 'Non-food' };
+const GROUPS = [
+  { id: 'sal', title: 'Salaried managers', roles: ['SM', 'DM'] },
+  { id: 'shift', title: 'Shift managers', roles: ['SH'] },
+  { id: 'cs', title: 'CA', roles: ['CS'] },
+  { id: 'nf', title: 'Non-food', roles: ['NF'] }
+];
+// A shift on a Non-food line is non-food work unless it is tagged as something else.
+const dutyOf = (l, sh) => sh.duty || (l.role === 'NF' ? 'nonfood' : '');
+const DUTIES = { '': 'General', cleaner: 'Cleaner', nonfood: 'Non-food' };
+const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
+const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+let state = blank();
+let view = 'week';
+let loading = false;
+let lastTimes = { s: '06:00', e: '14:00' };
+let editing = null;
+
+function blank() {
+  return {
+    v: 1, example: false,
+    settings: { rate: 250, rest: 11, lateFrom: '12:00', countSalaried: true, countShift: true, countCleaner: true, countNonfood: true, breaksUnpaid: true },
+    units: [0, 0, 0, 0, 0, 0, 0],
+    lines: [],
+    // Delivery workload: one section per row of the delivery sheet, pallets per day, minutes to work one pallet.
+    work: { extra: 15, sections: [] },
+    // Prod check: what actually happened, separate from the plan.
+    actual: { units: [0, 0, 0, 0, 0, 0, 0], hours: [0, 0, 0, 0, 0, 0, 0] }
+  };
+}
+// Starts the plan again but keeps the settings and the delivery sections (names and minutes per pallet).
+function resetPlan() {
+  const keep = state.settings, work = state.work;
+  state = blank(); state.settings = keep;
+  state.work = { extra: work.extra, sections: work.sections.map(s => ({ name: s.name, mins: s.mins, pallets: [0, 0, 0, 0, 0, 0, 0] })) };
+}
+function newId() { return 'l' + Math.random().toString(36).slice(2, 9); }
+
+// Stored data is checked field by field before use.
+function normalize(raw) {
+  const st = blank();
+  if (!raw || typeof raw !== 'object') return st;
+  const num = (v, d, min, max) => { v = Number(v); return Number.isFinite(v) && v >= min && v <= max ? v : d; };
+  const s = raw.settings && typeof raw.settings === 'object' ? raw.settings : {};
+  st.settings.rate = num(s.rate, 250, 1, 100000);
+  st.settings.rest = num(s.rest, 11, 0, 24);
+  if (typeof s.lateFrom === 'string' && TIME.test(s.lateFrom)) st.settings.lateFrom = s.lateFrom;
+  for (const k of ['countSalaried', 'countShift', 'countCleaner', 'countNonfood', 'breaksUnpaid']) if (typeof s[k] === 'boolean') st.settings[k] = s[k];
+  if (Array.isArray(raw.units)) st.units = DAYS.map((_, i) => num(raw.units[i], 0, 0, 10000000));
+  const a = raw.actual && typeof raw.actual === 'object' ? raw.actual : {};
+  if (Array.isArray(a.units)) st.actual.units = DAYS.map((_, i) => num(a.units[i], 0, 0, 10000000));
+  if (Array.isArray(a.hours)) st.actual.hours = DAYS.map((_, i) => num(a.hours[i], 0, 0, 10000));
+  const w = raw.work && typeof raw.work === 'object' ? raw.work : {};
+  st.work.extra = num(w.extra, 15, 0, 240);
+  if (Array.isArray(w.sections)) for (const s of w.sections.slice(0, 40)) {
+    if (!s || typeof s !== 'object') continue;
+    const p = Array.isArray(s.pallets) ? s.pallets : [];
+    st.work.sections.push({ name: typeof s.name === 'string' ? s.name.slice(0, 40) : '', mins: num(s.mins, 0, 0, 600), pallets: DAYS.map((_, i) => num(p[i], 0, 0, 999)) });
+  }
+  st.example = raw.example === true;
+  const seen = new Set();
+  if (Array.isArray(raw.lines)) for (const l of raw.lines.slice(0, 80)) {
+    if (!l || typeof l !== 'object' || !has(ROLES, l.role)) continue;
+    let id = typeof l.id === 'string' && /^[\w-]{1,24}$/.test(l.id) && !seen.has(l.id) ? l.id : newId();
+    seen.add(id);
+    const line = { id, role: l.role, shifts: {} };
+    const sh = l.shifts && typeof l.shifts === 'object' ? l.shifts : {};
+    for (let d = 0; d < 7; d++) {
+      const x = sh[d];
+      if (x && typeof x === 'object' && TIME.test(x.s) && TIME.test(x.e) && x.s !== x.e) {
+        line.shifts[d] = { s: x.s, e: x.e, duty: has(DUTIES, x.duty) ? x.duty : '', done: x.done === true };
+      }
+    }
+    st.lines.push(line);
+  }
+  return st;
+}
+
+// ---------- Calculations ----------
+const toMin = t => Number(t.slice(0, 2)) * 60 + Number(t.slice(3));
+const fmtH = min => String(Math.round(min / 60 * 100) / 100);
+const fmtN = n => Math.round(n).toLocaleString('en-GB');
+function breakFor(len) { return len > 480 ? 30 : len >= 360 ? 20 : len > 240 ? 15 : 0; }
+function info(sh) {
+  const s = toMin(sh.s);
+  const len = (toMin(sh.e) - s + 1440) % 1440;
+  const brk = breakFor(len);
+  return { s, len, brk, paid: state.settings.breaksUnpaid ? len - brk : len, overnight: toMin(sh.e) < s };
+}
+function counts(line, sh) {
+  const S = state.settings;
+  const duty = dutyOf(line, sh);
+  if (duty === 'cleaner' && !S.countCleaner) return false;
+  if (duty === 'nonfood' && !S.countNonfood) return false;
+  if (line.role === 'SM' || line.role === 'DM') return S.countSalaried;
+  if (line.role === 'SH') return S.countShift;
+  return true;
+}
+function dayStats(d) {
+  const r = { units: state.units[d] || 0, planned: 0, all: 0, cleaner: 0, nonfood: 0, shifts: 0, done: 0, am: 0, late: 0 };
+  const lateFrom = toMin(state.settings.lateFrom);
+  for (const l of state.lines) {
+    const sh = l.shifts[d];
+    if (!sh) continue;
+    const i = info(sh);
+    // Cleaner shifts stay in the hours but are left out of the morning and late headcount.
+    if (sh.duty !== 'cleaner') { if (i.s < lateFrom) r.am++; else r.late++; }
+    r.shifts++; if (sh.done) r.done++;
+    r.all += i.paid;
+    if (counts(l, sh)) r.planned += i.paid;
+    if (sh.duty === 'cleaner') r.cleaner += i.paid;
+    if (dutyOf(l, sh) === 'nonfood') r.nonfood += i.paid;
+  }
+  // Rounded to the nearest half hour per day; the week target is worked out separately, unrounded.
+  r.target = Math.round(r.units / state.settings.rate * 2) * 30;
+  return r;
+}
+function restFlags() {
+  const need = state.settings.rest * 60, byCell = new Map(), list = [];
+  for (const l of state.lines) {
+    const arr = [];
+    for (let d = 0; d < 7; d++) { const sh = l.shifts[d]; if (sh) { const i = info(sh); arr.push({ d, start: d * 1440 + i.s, end: d * 1440 + i.s + i.len }); } }
+    if (arr.length < 2) continue;
+    for (let k = 0; k < arr.length; k++) {
+      const a = arr[k], wrap = k === arr.length - 1, b = wrap ? arr[0] : arr[k + 1];
+      const gap = (wrap ? b.start + 10080 : b.start) - a.end;
+      if (gap < need) {
+        list.push({ id: l.id, from: a.d, to: b.d, gap, wrap });
+        for (const d of [a.d, b.d]) { const key = l.id + ':' + d, cur = byCell.get(key); if (cur === undefined || gap < cur) byCell.set(key, gap); }
+      }
+    }
+  }
+  return { byCell, list };
+}
+const restText = gap => gap < 0 ? 'Overlaps' : fmtH(gap) + 'h rest';
+function labels() {
+  const count = {}, idx = {}, out = {};
+  state.lines.forEach(l => { count[l.role] = (count[l.role] || 0) + 1; });
+  state.lines.forEach(l => { idx[l.role] = (idx[l.role] || 0) + 1; out[l.id] = ROLES[l.role] + (l.role === 'SM' && count.SM === 1 ? '' : ' ' + idx[l.role]); });
+  return out;
+}
+
+// ---------- Rendering ----------
+function warnHTML(list, lab) {
+  if (!list.length) return '';
+  const rest = fmtH(state.settings.rest * 60);
+  return '<div class="warns"><strong>' + list.length + (list.length === 1 ? ' gap' : ' gaps') + ' under ' + rest + ' hours rest</strong><ul>' +
+    list.map(x => '<li>' + esc(lab[x.id]) + ': ' + (x.gap < 0 ? 'shifts overlap' : fmtH(x.gap) + ' hours') + ' between ' + DAYS_LONG[x.from] + ' finish and ' + DAYS_LONG[x.to] + ' start' + (x.wrap ? ' (next week)' : '') + '</li>').join('') +
+    '</ul></div>';
+}
+function shiftInner(sh, i, flag) {
+  return '<span class="ct">' + sh.s + '&ndash;' + sh.e + '</span>' +
+    '<span class="cm">' + fmtH(i.paid) + 'h' + (i.brk ? ' &middot; ' + i.brk + 'm break' : '') + '</span>' +
+    (sh.duty ? '<span class="tag">' + DUTIES[sh.duty] + '</span>' : '') +
+    (flag !== undefined ? '<span class="rest">' + restText(flag) + '</span>' : '');
+}
+function shiftClass(l, sh, flag) {
+  return (sh.done ? ' done' : '') + (flag !== undefined ? ' breach' : '') + (counts(l, sh) ? '' : ' unc');
+}
+function dabHTML(l, d, sh, name) {
+  return '<input type="checkbox" class="dab" data-done="' + l.id + ':' + d + '"' + (sh.done ? ' checked' : '') + ' aria-label="Cross off ' + esc(name) + ' ' + DAYS_LONG[d] + '" title="Cross off when it is in Dayforce">';
+}
+function addButtons(g) {
+  return g.roles.map(r => '<button type="button" class="add" data-add="' + r + '">+ ' + ROLES[r] + '</button>').join('');
+}
+function unitsInput(d) {
+  return '<input class="units" id="units-' + d + '" data-units="' + d + '" type="number" min="0" step="1" inputmode="numeric" placeholder="0" value="' + (state.units[d] || '') + '" aria-label="Units ' + DAYS_LONG[d] + '">';
+}
+
+function weekHTML() {
+  const lab = labels(), rf = restFlags();
+  let h = warnHTML(rf.list, lab);
+  h += '<div class="scroll"><table class="grid"><thead><tr><th class="corner" scope="col">Line</th>';
+  DAYS.forEach((d, i) => { h += '<th scope="col"><button type="button" class="dayhead" data-view="' + i + '" title="Open ' + DAYS_LONG[i] + '">' + d + '</button></th>'; });
+  h += '<th scope="col" class="tot">Week</th></tr></thead><tbody class="nums">';
+  const lf = state.settings.lateFrom;
+  for (const [k, t, sub] of [['am', 'Morning', 'starts before ' + lf], ['late', 'Late', 'starts ' + lf + ' or after']]) {
+    h += '<tr class="cnt"><th scope="row">' + t + '<small>' + sub + '</small></th>' + DAYS.map((_, i) => '<td id="n-' + k + '-' + i + '"></td>').join('') + '<td id="n-' + k + '-w"></td></tr>';
+  }
+  h += '<tr><th scope="row">Units</th>' + DAYS.map((_, i) => '<td>' + unitsInput(i) + '</td>').join('') + '<td id="n-units-w"></td></tr>';
+  for (const [k, t] of [['target', 'Target hours'], ['planned', 'Planned hours'], ['diff', 'Against target'], ['uph', 'Units per hour']]) {
+    h += '<tr><th scope="row">' + t + '</th>' + DAYS.map((_, i) => '<td id="n-' + k + '-' + i + '"></td>').join('') + '<td id="n-' + k + '-w"></td></tr>';
+  }
+  if (state.work.sections.length) h += '<tr><th scope="row">Delivery hours</th>' + DAYS.map((_, i) => '<td id="n-work-' + i + '"></td>').join('') + '<td id="n-work-w"></td></tr>';
+  h += '</tbody>';
+  for (const g of GROUPS) {
+    h += '<tbody><tr class="grp"><th colspan="9"><div class="grp-in"><span class="grp-t">' + g.title + '</span>' + addButtons(g) + '</div></th></tr>';
+    const ls = state.lines.filter(l => g.roles.includes(l.role));
+    if (!ls.length) h += '<tr class="empty"><td colspan="9"><span>No lines yet. Add one line for each person you plan to roster. Roles only, no names.</span></td></tr>';
+    for (const l of ls) {
+      const name = lab[l.id];
+      let tot = 0;
+      h += '<tr class="line role-' + l.role + '"><th scope="row"><div class="lh"><span class="dot"></span><span class="ln">' + esc(name) + '</span>' +
+        '<button type="button" class="rm" data-rm="' + l.id + '" data-confirm aria-label="Remove ' + esc(name) + '" title="Remove line">&times;</button></div></th>';
+      for (let d = 0; d < 7; d++) {
+        const sh = l.shifts[d];
+        if (sh) {
+          const i = info(sh), f = rf.byCell.get(l.id + ':' + d);
+          tot += i.paid;
+          h += '<td><div class="chip' + shiftClass(l, sh, f) + '"><button type="button" class="chip-main" data-edit="' + l.id + ':' + d + '">' + shiftInner(sh, i, f) + '</button>' + dabHTML(l, d, sh, name) + '</div></td>';
+        } else {
+          h += '<td><button type="button" class="plus" data-edit="' + l.id + ':' + d + '" aria-label="Add shift, ' + esc(name) + ' ' + DAYS_LONG[d] + '">+</button></td>';
+        }
+      }
+      h += '<td class="tot">' + fmtH(tot) + '</td></tr>';
+    }
+    h += '</tbody>';
+  }
+  return h + '</table></div>';
+}
+
+function dayHTML(d) {
+  const lab = labels(), rf = restFlags();
+  let t0 = 300, t1 = 1380;
+  const on = [];
+  for (const l of state.lines) { const sh = l.shifts[d]; if (sh) { const i = info(sh); on.push(i); t0 = Math.min(t0, Math.floor(i.s / 60) * 60); t1 = Math.max(t1, Math.ceil((i.s + i.len) / 60) * 60); } }
+  const span = t1 - t0, H = span / 60;
+  const cover = [];
+  for (let k = 0; k < H; k++) { const a = t0 + k * 60; cover.push(on.filter(i => i.s < a + 60 && i.s + i.len > a).length); }
+  const max = Math.max(1, ...cover);
+  let h = warnHTML(rf.list.filter(x => x.from === d || x.to === d), lab);
+  h += '<div class="daybar"><h2>' + DAYS_LONG[d] + '</h2><label for="units-' + d + '">Units ' + unitsInput(d) + '</label><span class="shift-sum" id="shift-sum"></span><span class="duty-sum" id="duty-sum"></span></div>';
+  h += '<div class="scroll"><div class="tl" style="--h:' + H + ';min-width:' + (132 + H * 44) + 'px">';
+  h += '<div class="tl-row axis"><div class="tl-l">Hour</div><div class="tl-cells">' + cover.map((_, k) => '<span>' + String((t0 / 60 + k) % 24).padStart(2, '0') + '</span>').join('') + '</div></div>';
+  h += '<div class="tl-row cover"><div class="tl-l">On shift</div><div class="tl-cells">' + cover.map(c => '<span><i style="height:' + Math.round(c / max * 100) + '%"></i><b>' + (c || '') + '</b></span>').join('') + '</div></div>';
+  for (const g of GROUPS) {
+    h += '<div class="tl-grp"><div class="grp-in"><span class="grp-t">' + g.title + '</span>' + addButtons(g) + '</div></div>';
+    for (const l of state.lines.filter(x => g.roles.includes(x.role))) {
+      const name = lab[l.id], sh = l.shifts[d];
+      h += '<div class="tl-row line role-' + l.role + '"><div class="tl-l"><span class="dot"></span><span class="ln">' + esc(name) + '</span></div><div class="track">';
+      if (sh) {
+        const i = info(sh), f = rf.byCell.get(l.id + ':' + d);
+        const left = (i.s - t0) / span * 100, w = Math.min(i.len, t1 - i.s) / span * 100;
+        h += '<div class="bar' + shiftClass(l, sh, f) + '" style="left:' + left.toFixed(3) + '%;width:' + w.toFixed(3) + '%"><button type="button" class="bar-main" data-edit="' + l.id + ':' + d + '">' + shiftInner(sh, i, f) + '</button>' + dabHTML(l, d, sh, name) + '</div>';
+      } else {
+        h += '<button type="button" class="addbar" data-edit="' + l.id + ':' + d + '">+ Add shift</button>';
+      }
+      h += '</div></div>';
+    }
+  }
+  return h + '</div></div>';
+}
+
+// Shifts for one day, earliest start first; equal starts put the shorter shift first.
+function dayOrder(d, lab) {
+  const out = [];
+  for (const l of state.lines) { const sh = l.shifts[d]; if (sh) out.push({ l, sh, i: info(sh), name: lab[l.id] }); }
+  return out.sort((a, b) => a.i.s - b.i.s || a.i.len - b.i.len);
+}
+const openDays = new Set();
+function orderHTML() {
+  const lab = labels(), lf = state.settings.lateFrom, lateFrom = toMin(lf);
+  let h = '<div class="order">';
+  for (let d = 0; d < 7; d++) {
+    const rows = dayOrder(d, lab), st = dayStats(d);
+    h += '<details class="oday" data-oday="' + d + '"' + (openDays.has(d) ? ' open' : '') + '><summary><span class="oday-n">' + DAYS_LONG[d] + '</span>' +
+      '<span class="oday-c">' + (rows.length ? rows.length + (rows.length === 1 ? ' shift' : ' shifts') + ' &middot; Morning ' + st.am + ' &middot; Late ' + st.late : 'No shifts') + '</span></summary>';
+    if (rows.length) {
+      h += '<div class="scroll"><table class="otab"><thead><tr><th scope="col">Starts</th><th scope="col">Finishes</th><th scope="col">Who</th><th scope="col">Paid hours</th><th scope="col">Done</th></tr></thead><tbody>';
+      let band = '';
+      for (const r of rows) {
+        const b = r.i.s < lateFrom ? 'Morning, starts before ' + lf : 'Late, starts ' + lf + ' or after';
+        if (b !== band) { band = b; h += '<tr class="oband"><td colspan="5">' + b + '</td></tr>'; }
+        h += '<tr class="orow role-' + r.l.role + (r.sh.done ? ' done' : '') + '"><td class="os">' + r.sh.s + '</td>' +
+          '<td class="oe">' + r.sh.e + (r.i.overnight ? ' <small>next day</small>' : '') + '</td>' +
+          '<td><div class="who"><span class="dot"></span><span>' + esc(r.name) + '</span>' + (r.sh.duty ? '<span class="tag">' + DUTIES[r.sh.duty] + '</span>' : '') + '</div></td>' +
+          '<td>' + fmtH(r.i.paid) + 'h' + (r.i.brk ? ' &middot; ' + r.i.brk + 'm break' : '') + '</td>' +
+          '<td>' + dabHTML(r.l, d, r.sh, r.name) + '</td></tr>';
+      }
+      h += '</tbody></table></div>';
+    }
+    h += '</details>';
+  }
+  return h + '</div>';
+}
+
+// ---------- Delivery workload ----------
+// Minutes of delivery work for one day: pallets times minutes per pallet for every section,
+// plus the extra allowance once on any day that has a delivery.
+function workMins(d) {
+  let m = 0, any = false;
+  for (const s of state.work.sections) { const p = s.pallets[d] || 0; if (p > 0) { any = true; m += p * s.mins; } }
+  return any ? m + state.work.extra : 0;
+}
+const fmtP = p => String(Math.round(p * 100) / 100);
+function workHTML() {
+  const w = state.work;
+  let h = '<div class="workhead"><h2>Deliveries</h2><p>One row for each section on the delivery sheet. Enter the pallets due each day and how long one pallet takes to work. The page turns that into hours and sets it against the hours you have planned.</p></div>';
+  h += '<div class="scroll"><table class="grid wgrid"><thead><tr><th class="corner" scope="col">Section</th><th class="wm" scope="col">Minutes per pallet</th>' +
+    DAYS.map(d => '<th class="wh" scope="col">' + d + '</th>').join('') + '<th class="tot" scope="col">Week</th></tr></thead><tbody>';
+  if (!w.sections.length) h += '<tr class="empty"><td colspan="10"><span>No sections yet. Add one for each section on your delivery sheet, then enter the pallets.</span></td></tr>';
+  w.sections.forEach((s, i) => {
+    const nm = esc(s.name || 'section ' + (i + 1));
+    h += '<tr><th scope="row"><div class="lh"><input class="wname" data-wname="' + i + '" type="text" maxlength="40" placeholder="Section name" value="' + esc(s.name) + '" aria-label="Section name">' +
+      '<button type="button" class="rm" data-wrm="' + i + '" data-confirm aria-label="Remove ' + nm + '" title="Remove section">&times;</button></div></th>' +
+      '<td><input class="units" data-wmins="' + i + '" type="number" min="0" max="600" step="0.5" inputmode="decimal" placeholder="0" value="' + (s.mins || '') + '" aria-label="Minutes per pallet, ' + nm + '"></td>' +
+      DAYS.map((_, d) => '<td><input class="units" data-wp="' + i + ':' + d + '" type="number" min="0" max="999" step="0.5" inputmode="decimal" placeholder="0" value="' + (s.pallets[d] || '') + '" aria-label="Pallets ' + DAYS_LONG[d] + ', ' + nm + '"></td>').join('') +
+      '<td class="tot" id="w-tot-' + i + '"></td></tr>';
+  });
+  h += '</tbody><tbody class="nums">';
+  for (const [k, t, cls] of [['pal', 'Pallets', ''], ['hrs', 'Delivery hours', 'wkey'], ['plan', 'Planned hours', ''], ['left', 'Hours left for everything else', 'wkey']]) {
+    h += '<tr' + (cls ? ' class="' + cls + '"' : '') + '><th scope="row" colspan="2">' + t + '</th>' + DAYS.map((_, d) => '<td id="w-' + k + '-' + d + '"></td>').join('') + '<td id="w-' + k + '-w"></td></tr>';
+  }
+  h += '</tbody></table></div>';
+  h += '<div class="workbar"><button type="button" class="add" id="w-add">+ Section</button>' +
+    '<label for="w-extra">Extra minutes on each delivery day <input class="units" id="w-extra" type="number" min="0" max="240" step="5" inputmode="numeric" value="' + w.extra + '"></label></div>';
+  return h;
+}
+// Fills the delivery numbers on the Deliveries page and the Delivery hours row of the week grid.
+function updateWork(ds) {
+  const w = state.work;
+  let wm = 0, wp = 0, wpl = 0;
+  for (let d = 0; d < 7; d++) {
+    const m = workMins(d), pal = w.sections.reduce((a, s) => a + (s.pallets[d] || 0), 0), left = ds[d].planned - m;
+    wm += m; wp += pal; wpl += ds[d].planned;
+    setCell('w-pal-' + d, pal ? fmtP(pal) : '–');
+    setCell('w-hrs-' + d, m ? fmtH(m) : '–');
+    setCell('w-plan-' + d, fmtH(ds[d].planned));
+    setCell('w-left-' + d, m ? fmtH(left) : '–', m && left < 0 ? 'bad' : '');
+    setCell('n-work-' + d, m ? fmtH(m) : '–');
+  }
+  setCell('w-pal-w', wp ? fmtP(wp) : '–'); setCell('w-hrs-w', wm ? fmtH(wm) : '–'); setCell('w-plan-w', fmtH(wpl));
+  setCell('w-left-w', wm ? fmtH(wpl - wm) : '–', wm && wpl - wm < 0 ? 'bad' : '');
+  setCell('n-work-w', wm ? fmtH(wm) : '–');
+  w.sections.forEach((s, i) => setCell('w-tot-' + i, fmtP(s.pallets.reduce((a, p) => a + p, 0)), 'tot'));
+}
+
+// ---------- Prod check ----------
+function prodHTML() {
+  const A = state.actual;
+  let h = '<div class="workhead"><h2>Prod check</h2><p>Enter the units and the hours actually used. Units divided by hours gives the productivity for the day.</p></div>';
+  h += '<div class="prod"><div class="prow phead"><span>Day</span><span>Units</span><span>Hours used</span><span>Prod</span></div>';
+  DAYS.forEach((dn, d) => {
+    h += '<div class="prow"><span class="pday">' + dn + '</span>' +
+      '<input class="units" data-au="' + d + '" type="number" min="0" step="1" inputmode="numeric" placeholder="0" value="' + (A.units[d] || '') + '" aria-label="Units ' + DAYS_LONG[d] + '">' +
+      '<input class="units" data-ah="' + d + '" type="number" min="0" step="0.25" inputmode="decimal" placeholder="0" value="' + (A.hours[d] || '') + '" aria-label="Hours used ' + DAYS_LONG[d] + '">' +
+      '<span class="pres" id="p-res-' + d + '"><b></b><small></small></span></div>';
+  });
+  h += '<div class="prow pweek"><span class="pday">Week</span><span class="ptot" id="p-wu"></span><span class="ptot" id="p-wh"></span><span class="pres" id="p-res-w"><b></b><small></small></span></div></div>';
+  return h;
+}
+// Productivity achieved, and how many hours over or under the target that is.
+function setProd(id, units, hours) {
+  const el = $(id); if (!el) return;
+  const rate = state.settings.rate;
+  let v = '–', s = '', c = '';
+  if (units > 0 && hours > 0) {
+    const p = units / hours, over = hours - units / rate;
+    v = fmtN(p); c = p >= rate - 0.5 ? 'good' : 'bad';
+    s = over > 0.05 ? fmtH(over * 60) + 'h over' : over < -0.05 ? fmtH(-over * 60) + 'h under' : 'on target';
+  }
+  el.className = 'pres' + (c ? ' ' + c : '');
+  el.querySelector('b').textContent = v; el.querySelector('small').textContent = s;
+}
+function updateProd() {
+  if (view !== 'prod') return;
+  const A = state.actual;
+  let wu = 0, wh = 0;
+  // The week figure uses only the days that have both units and hours.
+  for (let d = 0; d < 7; d++) { setProd('p-res-' + d, A.units[d], A.hours[d]); if (A.units[d] > 0 && A.hours[d] > 0) { wu += A.units[d]; wh += A.hours[d]; } }
+  $('p-wu').textContent = wu ? fmtN(wu) : '–'; $('p-wh').textContent = wh ? fmtP(wh) : '–';
+  setProd('p-res-w', wu, wh);
+}
+
+// ---------- PDF print sheet ----------
+// A small hand-written PDF: A4 landscape, one column per day, shifts in start order with a tick box each.
+// Every character written is plain ASCII, so string length equals byte length for the offsets table.
+function buildPdf() {
+  const W = 842, H = 595, M = 28, CW = (W - 2 * M) / 7, ROW = 22, TOP = H - 104, PER = Math.floor((TOP - M) / ROW);
+  const lab = labels();
+  const days = DAYS.map((_, d) => ({ rows: dayOrder(d, lab), st: dayStats(d) }));
+  const pages = Math.max(1, Math.ceil(Math.max(...days.map(x => x.rows.length)) / PER));
+  const n = v => String(Math.round(v * 100) / 100);
+  const pe = s => String(s).replace(/[^\x20-\x7E]/g, '-').replace(/[\\()]/g, '\\$&');
+  const text = (x, y, size, str, bold, grey) => 'BT /' + (bold ? 'F2' : 'F1') + ' ' + size + ' Tf ' + (grey ? '0.35' : '0') + ' g ' + n(x) + ' ' + n(y) + ' Td (' + pe(str) + ') Tj ET\n';
+  const line = (x1, y1, x2, y2, g) => g + ' G ' + n(x1) + ' ' + n(y1) + ' m ' + n(x2) + ' ' + n(y2) + ' l S\n';
+  const units = days.reduce((a, x) => a + x.st.units, 0), planned = days.reduce((a, x) => a + x.st.planned, 0);
+  const head = 'Units ' + fmtN(units) + '   Target ' + fmtH(units / state.settings.rate * 60) + ' h   Planned ' + fmtH(planned) + ' h   Printed ' + new Date().toLocaleDateString('en-GB') + '   Tick each shift once it is in Dayforce.';
+  const contents = [];
+  const dutyTxt = (l, sh) => sh.duty && !(l.role === 'NF' && sh.duty === 'nonfood') ? DUTIES[sh.duty] : '';
+  const tick = (x, y, done) => '0 G ' + n(x) + ' ' + n(y - 10) + ' 10 10 re S\n' + (done ? line(x, y - 10, x + 10, y, '0') + line(x, y, x + 10, y - 10, '0') : '');
+  // First the by-role sheet: Store Manager, Deputies, Shift managers, CA, Non-food, one row per line.
+  const byRole = ['SM', 'DM', 'SH', 'CS', 'NF'].flatMap(r => state.lines.filter(l => l.role === r));
+  const LTOP = H - 86, LPER = Math.floor((LTOP - M) / ROW), LW = 100, DW = (W - 2 * M - LW) / 7;
+  const rolePages = Math.max(1, Math.ceil(byRole.length / LPER)), total = rolePages + pages;
+  const top = (title, pn) => '0.7 w\n' + text(M, H - 42, 17, title, true) + text(M + 205, H - 42, 9, head + '   Page ' + pn + ' of ' + total, false, true) + line(M, H - 52, W - M, H - 52, '0.6');
+  for (let p = 0; p < rolePages; p++) {
+    let c = top('Rota plan - by role', p + 1) + line(M, H - 76, W - M, H - 76, '0.8');
+    DAYS_LONG.forEach((dn, d) => { const x = M + LW + d * DW; c += line(x, H - 52, x, M, '0.8') + text(x + 5, H - 68, 12, dn, true); });
+    const part = byRole.slice(p * LPER, (p + 1) * LPER);
+    part.forEach((l, k) => {
+      const y = LTOP - k * ROW, next = part[k + 1];
+      c += text(M, y - 9, 9.5, lab[l.id], true);
+      for (let d = 0; d < 7; d++) {
+        const sh = l.shifts[d]; if (!sh) continue;
+        const x = M + LW + d * DW + 5, duty = dutyTxt(l, sh);
+        c += tick(x, y, sh.done) + text(x + 15, y - 7, 9.5, sh.s + '-' + sh.e, true);
+        if (duty) c += text(x + 15, y - 16, 7, duty, false, true);
+      }
+      // A darker rule where the role changes, a faint one between lines of the same role.
+      if (next) c += line(M, y - 19.5, W - M, y - 19.5, next.role !== l.role ? '0.4' : '0.88');
+    });
+    contents.push(c);
+  }
+  // Then the start-order sheet: one column per day, earliest start first.
+  for (let p = 0; p < pages; p++) {
+    let c = top('Rota plan - start order', rolePages + p + 1);
+    c += line(M, H - 95, W - M, H - 95, '0.8');
+    days.forEach((dy, d) => {
+      const x = M + d * CW + 5;
+      if (d) c += line(M + d * CW, H - 52, M + d * CW, M, '0.8');
+      c += text(x, H - 68, 12, DAYS_LONG[d], true);
+      c += text(x, H - 79, 7.5, 'Units ' + fmtN(dy.st.units) + '  Target ' + fmtH(dy.st.target) + ' h', false, true);
+      c += text(x, H - 89, 7.5, 'Morning ' + dy.st.am + '  Late ' + dy.st.late, false, true);
+      dy.rows.slice(p * PER, (p + 1) * PER).forEach((r, k) => {
+        const y = TOP - k * ROW;
+        const duty = dutyTxt(r.l, r.sh);
+        c += tick(x, y, r.sh.done) + text(x + 15, y - 7, 9.5, r.sh.s + '-' + r.sh.e, true);
+        c += text(x + 15, y - 16, 7.5, r.name + (duty ? ', ' + duty : ''), false, true);
+      });
+    });
+    contents.push(c);
+  }
+  const objs = ['<< /Type /Catalog /Pages 2 0 R >>', '',
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>',
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>'];
+  const kids = [];
+  contents.forEach((c, p) => {
+    const pn = 5 + p * 2;
+    kids.push(pn + ' 0 R');
+    objs[pn - 1] = '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + W + ' ' + H + '] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ' + (pn + 1) + ' 0 R >>';
+    objs[pn] = '<< /Length ' + c.length + ' >>\nstream\n' + c + 'endstream';
+  });
+  objs[1] = '<< /Type /Pages /Kids [' + kids.join(' ') + '] /Count ' + kids.length + ' >>';
+  let out = '%PDF-1.4\n';
+  const offs = [];
+  objs.forEach((o, i) => { offs.push(out.length); out += (i + 1) + ' 0 obj\n' + o + '\nendobj\n'; });
+  const xref = out.length;
+  out += 'xref\n0 ' + (objs.length + 1) + '\n0000000000 65535 f \n' + offs.map(o => String(o).padStart(10, '0') + ' 00000 n \n').join('') +
+    'trailer\n<< /Size ' + (objs.length + 1) + ' /Root 1 0 R >>\nstartxref\n' + xref + '\n%%EOF\n';
+  return out;
+}
+// The viewer's save prompt, fetched once at start so the click itself can call it.
+let downloads = null;
+function savePdf() {
+  const blob = new Blob([buildPdf()], { type: 'application/pdf' }), name = 'rota-plan.pdf';
+  if (downloads) {
+    downloads.save({ filename: name, data: blob }).then(
+      () => setStatus('PDF saved'),
+      e => setStatus(e && e.code === 'declined' ? 'PDF not saved' : 'The PDF could not be saved here'));
+    return;
+  }
+  if (window.claude && typeof window.claude.use === 'function') { setStatus('The PDF is not available in this view'); return; }
+  // Outside the viewer: an ordinary browser download.
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+
+function renderTabs() {
+  let h = '<button type="button" class="tab" data-view="week" aria-pressed="' + (view === 'week') + '">Week</button>';
+  DAYS.forEach((d, i) => { h += '<button type="button" class="tab" data-view="' + i + '" aria-pressed="' + (view === i) + '">' + d + '<small id="tc-' + i + '"></small></button>'; });
+  h += '<button type="button" class="tab" data-view="order" aria-pressed="' + (view === 'order') + '">Start order</button>';
+  h += '<button type="button" class="tab" data-view="work" aria-pressed="' + (view === 'work') + '">Deliveries</button>';
+  h += '<button type="button" class="tab" data-view="prod" aria-pressed="' + (view === 'prod') + '">Prod check</button>';
+  h += '<button type="button" class="btn pdf" id="pdf-btn" title="Save a PDF sheet to print and tick off">PDF to print</button>';
+  $('tabs').innerHTML = h;
+}
+const PAGES = ['week', 'order', 'work', 'prod'];
+function viewHTML() { return view === 'week' ? weekHTML() : view === 'order' ? orderHTML() : view === 'work' ? workHTML() : view === 'prod' ? prodHTML() : dayHTML(view); }
+function render() {
+  renderTabs();
+  $('view').innerHTML = viewHTML();
+  document.querySelector('.hint').hidden = typeof view !== 'number' && view !== 'week';
+  $('banner').hidden = !state.example;
+  $('work').toggleAttribute('inert', loading);
+  updateNumbers();
+}
+
+function diffParts(s) {
+  if (!s.units) return { v: '–', s: 'Enter units', c: '' };
+  const diff = s.planned - s.target;
+  if (diff > 0.5) return { v: '+' + fmtH(diff), s: 'hours over target', c: 'bad' };
+  if (diff < -0.5) return { v: fmtH(-diff), s: 'hours to spare', c: 'good' };
+  return { v: '0', s: 'on target', c: 'good' };
+}
+function uphParts(s) {
+  if (!s.units || !s.planned) return { v: '–', c: '' };
+  const u = s.units / (s.planned / 60);
+  return { v: fmtN(u), c: u >= state.settings.rate - 0.5 ? 'good' : 'bad' };
+}
+function setFig(id, v, s, c) {
+  const el = $(id);
+  el.className = 'fig' + (c ? ' ' + c : '');
+  el.querySelector('.v').textContent = v;
+  const sub = el.querySelector('.s'); if (sub) sub.textContent = s || ' ';
+}
+function setCell(id, v, c) { const el = $(id); if (el) { el.textContent = v; el.className = c || ''; } }
+
+// Refreshes every computed number without rebuilding inputs, so typing units keeps focus.
+function updateNumbers() {
+  const ds = DAYS.map((_, d) => dayStats(d));
+  const wk = { units: 0, planned: 0, all: 0, cleaner: 0, nonfood: 0, shifts: 0, done: 0, target: 0, am: 0, late: 0 };
+  ds.forEach(s => { for (const k in wk) wk[k] += s[k]; });
+  // The week target is the whole week's units over the rate, not rounded.
+  wk.target = wk.units / state.settings.rate * 60;
+  const oneDay = typeof view === 'number';
+  const sc = oneDay ? ds[view] : wk;
+  const scope = oneDay ? DAYS_LONG[view] : 'this week';
+  setFig('f-units', fmtN(sc.units), scope);
+  setFig('f-target', fmtH(sc.target), 'at ' + fmtN(state.settings.rate) + ' units per hour');
+  setFig('f-planned', fmtH(sc.planned), sc.all - sc.planned > 0.5 ? fmtH(sc.all) + ' with hours that do not count' : 'all planned hours count');
+  const dp = diffParts(sc); setFig('f-diff', dp.v, dp.s, dp.c);
+  const up = uphParts(sc); setFig('f-uph', up.v, 'target ' + fmtN(state.settings.rate), up.c);
+  $('f-done').querySelector('.v').textContent = sc.done + ' / ' + sc.shifts;
+  $('prog').style.width = (sc.shifts ? sc.done / sc.shifts * 100 : 0) + '%';
+  ds.forEach((s, i) => { const el = $('tc-' + i); if (el) el.textContent = s.shifts ? s.done + '/' + s.shifts : ''; });
+  updateWork(ds);
+  updateProd();
+  if (view === 'week') {
+    ds.concat([wk]).forEach((s, i) => {
+      const k = i === 7 ? 'w' : i;
+      if (i === 7) setCell('n-units-w', fmtN(s.units));
+      setCell('n-am-' + k, String(s.am)); setCell('n-late-' + k, String(s.late));
+      setCell('n-target-' + k, fmtH(s.target));
+      setCell('n-planned-' + k, fmtH(s.planned));
+      const d = diffParts(s); setCell('n-diff-' + k, s.units ? (d.c === 'bad' ? d.v + ' over' : d.v === '0' ? 'On target' : d.v + ' spare') : '–', d.c);
+      const u = uphParts(s); setCell('n-uph-' + k, u.v, u.c);
+    });
+  } else {
+    const ss = $('shift-sum');
+    if (ss) ss.textContent = 'Morning ' + sc.am + ' · Late ' + sc.late;
+    const el = $('duty-sum');
+    if (el) el.textContent = 'Cleaner ' + fmtH(sc.cleaner) + 'h · Non-food ' + fmtH(sc.nonfood) + 'h';
+  }
+}
+
+function syncSettings() {
+  const S = state.settings;
+  $('set-rate').value = S.rate; $('set-rest').value = S.rest; $('set-late').value = S.lateFrom;
+  $('set-sal').checked = S.countSalaried; $('set-shift').checked = S.countShift;
+  $('set-clean').checked = S.countCleaner; $('set-nf').checked = S.countNonfood; $('set-brk').checked = S.breaksUnpaid;
+}
+
+// ---------- Saving ----------
+let ref = null, readOnly = false, saveTimer = 0, inFlight = false, dirty = false;
+function setStatus(t) { $('status').textContent = t; }
+function changed() {
+  setStatus('Saving…');
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(flush, 700);
+}
+async function flush() {
+  const snap = JSON.parse(JSON.stringify(state));
+  let localOk = false;
+  try { localStorage.setItem(LS_KEY, JSON.stringify(snap)); localOk = true; } catch (e) { /* storage blocked */ }
+  if (readOnly) { setStatus('View only. Changes are not saved.'); return; }
+  if (!ref) { setStatus(localOk ? 'Saved on this device' : 'Not saved. Storage is blocked here.'); return; }
+  if (inFlight) { dirty = true; return; }
+  inFlight = true;
+  try { await ref.set(snap); setStatus('Saved'); }
+  catch (e) {
+    if (e && e.code === 'invalid_argument') { readOnly = true; setStatus('View only. Changes are not saved.'); }
+    else setStatus(localOk ? 'Could not reach your saved plan. Kept on this device.' : 'Could not save this change.');
+  }
+  inFlight = false;
+  if (dirty) { dirty = false; flush(); }
+}
+const timeout = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej({ code: 'timeout' }), ms))]);
+async function boot() {
+  let local = null;
+  try { local = JSON.parse(localStorage.getItem(LS_KEY)); } catch (e) { /* none */ }
+  if (local) state = normalize(local);
+  const viewer = !!(window.claude && typeof window.claude.use === 'function');
+  loading = viewer;
+  syncSettings(); render();
+  if (!viewer) { setStatus(local ? 'Saved on this device' : ''); return; }
+  setStatus('Loading your saved plan…');
+  window.claude.use('downloads').then(x => { downloads = x; }, () => {});
+  let db = null;
+  try { db = await window.claude.use('db'); } catch (e) { /* unavailable */ }
+  if (db) {
+    try {
+      const r = db.doc('plan/main');
+      const snap = await timeout(r.get(), 10000);
+      ref = r;
+      if (snap.exists) state = normalize(snap.data());
+      setStatus(snap.exists ? 'Saved' : '');
+    } catch (e) { setStatus('Could not reach your saved plan. Changes stay on this device.'); }
+  } else setStatus(local ? 'Saved on this device' : '');
+  loading = false;
+  syncSettings(); render();
+}
+
+// ---------- Editing ----------
+function touch() { changed(); render(); }
+function findLine(id) { return state.lines.find(l => l.id === id); }
+function armed(btn) {
+  if (btn.dataset.armed) return true;
+  btn.dataset.armed = '1'; btn.dataset.label = btn.innerHTML; btn.textContent = 'Sure?';
+  setTimeout(() => { if (btn.isConnected && btn.dataset.armed) { delete btn.dataset.armed; btn.innerHTML = btn.dataset.label; } }, 3000);
+  return false;
+}
+function disarm(btn) { if (btn.dataset.armed) { delete btn.dataset.armed; btn.innerHTML = btn.dataset.label; } }
+
+function openEditor(id, d) {
+  const l = findLine(id); if (!l) return;
+  const sh = l.shifts[d];
+  editing = { id, d };
+  $('ed-title').textContent = labels()[id] + ', ' + DAYS_LONG[d];
+  $('ed-start').value = sh ? sh.s : lastTimes.s;
+  $('ed-end').value = sh ? sh.e : lastTimes.e;
+  $('ed-duty').value = sh ? sh.duty : (l.role === 'NF' ? 'nonfood' : '');
+  $('ed-remove').hidden = !sh;
+  $('ed-days').innerHTML = DAYS.map((n, i) => '<label for="ed-day-' + i + '"><input type="checkbox" id="ed-day-' + i + '" value="' + i + '"' + (i === d ? ' checked disabled' : '') + '>' + n + '</label>').join('');
+  readout();
+  $('editor').showModal();
+}
+function readout() {
+  const s = $('ed-start').value, e = $('ed-end').value, el = $('ed-readout');
+  if (!TIME.test(s) || !TIME.test(e) || s === e) { el.textContent = 'Set a start and a finish time.'; return; }
+  const i = info({ s, e });
+  el.textContent = fmtH(i.len) + ' hours long' + (i.overnight ? ', finishes next day' : '') + ' · ' + (i.brk ? i.brk + ' minute break' : 'no break') + ' · ' + fmtH(i.paid) + ' paid hours';
+}
+$('ed-start').addEventListener('input', readout);
+$('ed-end').addEventListener('input', readout);
+$('ed-cancel').addEventListener('click', () => $('editor').close());
+$('ed-remove').addEventListener('click', () => {
+  const l = editing && findLine(editing.id);
+  if (l) { delete l.shifts[editing.d]; }
+  $('editor').close(); touch();
+});
+$('edform').addEventListener('submit', ev => {
+  ev.preventDefault();
+  const s = $('ed-start').value, e = $('ed-end').value, l = editing && findLine(editing.id);
+  if (!l || !TIME.test(s) || !TIME.test(e) || s === e) { $('ed-readout').textContent = 'Start and finish must be different times.'; return; }
+  const duty = has(DUTIES, $('ed-duty').value) ? $('ed-duty').value : '';
+  const days = [editing.d];
+  $('ed-days').querySelectorAll('input:checked:not(:disabled)').forEach(c => days.push(Number(c.value)));
+  for (const d of days) l.shifts[d] = { s, e, duty, done: l.shifts[d] ? l.shifts[d].done : false };
+  lastTimes = { s, e };
+  $('editor').close(); touch();
+});
+
+// ---------- Copy, cut and paste ----------
+// The copied shift lives in the page only; it never touches the system clipboard.
+let clip = null, hoverKey = null, menuKey = null;
+function cellAt(key) {
+  const [id, d] = String(key).split(':'), l = findLine(id);
+  return l && /^[0-6]$/.test(d) ? { l, d: Number(d), sh: l.shifts[d] } : null;
+}
+const clipLabel = c => c.s + '–' + c.e + (c.duty ? ' ' + DUTIES[c.duty] : '');
+function showClip() {
+  $('clipbar').hidden = !clip;
+  if (clip) $('clip-text').textContent = 'Copied ' + clipLabel(clip) + '. Ctrl+V or right-click a day to paste.';
+}
+function copyCell(key, cut) {
+  const c = cellAt(key); if (!c || !c.sh) return false;
+  clip = { s: c.sh.s, e: c.sh.e, duty: c.sh.duty };
+  if (cut) { remember(key, c); delete c.l.shifts[c.d]; touch(); }
+  showClip(); return true;
+}
+function pasteCell(key) {
+  const c = cellAt(key); if (!c || !clip) return false;
+  remember(key, c);
+  c.l.shifts[c.d] = { s: clip.s, e: clip.e, duty: clip.duty, done: false };
+  lastTimes = { s: clip.s, e: clip.e };
+  touch(); return true;
+}
+function removeCell(key) {
+  const c = cellAt(key); if (!c || !c.sh) return false;
+  remember(key, c);
+  delete c.l.shifts[c.d]; touch(); return true;
+}
+// One step of undo for delete, cut and paste: what the cell held before the change.
+let undo = null;
+function remember(key, c) { undo = { key, prev: c.sh ? Object.assign({}, c.sh) : null }; }
+function undoLast() {
+  const c = undo && cellAt(undo.key); if (!c) return false;
+  if (undo.prev) c.l.shifts[c.d] = undo.prev; else delete c.l.shifts[c.d];
+  undo = null; touch(); return true;
+}
+function cellKeyFrom(node) {
+  const el = node && node.closest ? node.closest('.chip, .bar, .plus, .addbar') : null;
+  const b = el && (el.dataset.edit ? el : el.querySelector('[data-edit]'));
+  return b ? b.dataset.edit : null;
+}
+function closeMenu() { $('menu').hidden = true; menuKey = null; }
+function openMenu(key, x, y) {
+  const c = cellAt(key); if (!c) return;
+  const item = (act, text, k, cls) => '<button type="button" role="menuitem" data-menu="' + act + '"' + (cls ? ' class="' + cls + '"' : '') + '><span>' + esc(text) + '</span><kbd>' + k + '</kbd></button>';
+  let h = '';
+  if (c.sh) h += item('copy', 'Copy shift', 'Ctrl+C') + item('cut', 'Cut shift', 'Ctrl+X');
+  if (clip) h += item('paste', 'Paste ' + clipLabel(clip), 'Ctrl+V');
+  h += item('edit', c.sh ? 'Edit shift' : 'Add shift', '');
+  if (c.sh) h += item('remove', 'Remove shift', 'Del', 'danger');
+  const m = $('menu');
+  m.innerHTML = h; m.hidden = false; menuKey = key;
+  const r = m.getBoundingClientRect();
+  m.style.left = Math.max(8, Math.min(x, innerWidth - r.width - 8)) + 'px';
+  m.style.top = Math.max(8, Math.min(y, innerHeight - r.height - 8)) + 'px';
+  m.querySelector('button').focus();
+}
+document.addEventListener('mouseover', ev => { hoverKey = cellKeyFrom(ev.target); });
+document.addEventListener('contextmenu', ev => {
+  const key = cellKeyFrom(ev.target);
+  if (!key || loading) { closeMenu(); return; }
+  ev.preventDefault();
+  openMenu(key, ev.clientX, ev.clientY);
+});
+document.addEventListener('pointerdown', ev => { if (!$('menu').hidden && !ev.target.closest('#menu')) closeMenu(); });
+window.addEventListener('scroll', closeMenu, true);
+document.addEventListener('keydown', ev => {
+  if (ev.key === 'Escape') { closeMenu(); return; }
+  if ($('editor').open || loading) return;
+  const a = document.activeElement;
+  if (a && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName) && a.type !== 'checkbox') return;
+  const key = menuKey || hoverKey || cellKeyFrom(a);
+  const mod = ev.ctrlKey || ev.metaKey, k = ev.key.toLowerCase();
+  let ok = false;
+  if (mod && k === 'z') ok = undoLast();
+  else if (!key) return;
+  else if (!mod) { if (ev.key !== 'Delete') return; ok = removeCell(key); }
+  else if (k === 'c') { if (String(window.getSelection()).length) return; ok = copyCell(key); }
+  else if (k === 'x') ok = copyCell(key, true);
+  else if (k === 'v') ok = pasteCell(key);
+  if (ok) { ev.preventDefault(); closeMenu(); }
+});
+
+document.addEventListener('click', ev => {
+  const t = ev.target.closest('button'); if (!t) return;
+  if (t.dataset.menu) {
+    const key = menuKey, act = t.dataset.menu;
+    closeMenu();
+    if (act === 'copy') copyCell(key);
+    else if (act === 'cut') copyCell(key, true);
+    else if (act === 'paste') pasteCell(key);
+    else if (act === 'remove') removeCell(key);
+    else { const c = cellAt(key); if (c) openEditor(c.l.id, c.d); }
+    return;
+  }
+  if (t.id === 'clip-clear') { clip = null; showClip(); return; }
+  if (t.id === 'pdf-btn') { savePdf(); return; }
+  if (t.id === 'w-add') {
+    state.work.sections.push({ name: '', mins: 0, pallets: [0, 0, 0, 0, 0, 0, 0] }); touch();
+    const el = document.querySelector('[data-wname="' + (state.work.sections.length - 1) + '"]'); if (el) el.focus();
+    return;
+  }
+  if (t.dataset.wrm !== undefined) { if (armed(t)) { state.work.sections.splice(Number(t.dataset.wrm), 1); touch(); } return; }
+  if (t.dataset.view !== undefined) { const v = t.dataset.view; view = PAGES.includes(v) ? v : Number(v); render(); return; }
+  if (t.dataset.add) { state.lines.push({ id: newId(), role: t.dataset.add, shifts: {} }); touch(); return; }
+  if (t.dataset.edit) { const [id, d] = t.dataset.edit.split(':'); openEditor(id, Number(d)); return; }
+  if (t.dataset.rm) { if (armed(t)) { state.lines = state.lines.filter(l => l.id !== t.dataset.rm); touch(); } return; }
+  if (t.id === 'uncross') { if (armed(t)) { disarm(t); state.lines.forEach(l => { for (const d in l.shifts) l.shifts[d].done = false; }); touch(); } return; }
+  if (t.id === 'clear-all') { if (armed(t)) { disarm(t); resetPlan(); touch(); } return; }
+  if (t.id === 'clear-example') { resetPlan(); touch(); return; }
+  if (t.id === 'keep-example') { state.example = false; touch(); return; }
+});
+// Remembers which day drop-downs are open, so a re-render does not close them.
+document.addEventListener('toggle', ev => {
+  const t = ev.target;
+  if (t.dataset && t.dataset.oday !== undefined) { const d = Number(t.dataset.oday); if (t.open) openDays.add(d); else openDays.delete(d); }
+}, true);
+document.addEventListener('change', ev => {
+  const t = ev.target;
+  if (t.dataset && t.dataset.done) {
+    const [id, d] = t.dataset.done.split(':'), l = findLine(id);
+    if (l && l.shifts[d]) { l.shifts[d].done = t.checked; t.closest('.chip, .bar, .orow').classList.toggle('done', t.checked); changed(); updateNumbers(); }
+    return;
+  }
+  const S = state.settings;
+  const map = { 'set-sal': 'countSalaried', 'set-shift': 'countShift', 'set-clean': 'countCleaner', 'set-nf': 'countNonfood', 'set-brk': 'breaksUnpaid' };
+  if (has(map, t.id)) { S[map[t.id]] = t.checked; touch(); }
+});
+document.addEventListener('input', ev => {
+  const t = ev.target;
+  if (t.dataset && t.dataset.units !== undefined) {
+    const v = Number(t.value);
+    state.units[Number(t.dataset.units)] = Number.isFinite(v) && v > 0 ? v : 0;
+    changed(); updateNumbers(); return;
+  }
+  if (t.dataset && (t.dataset.wp !== undefined || t.dataset.wmins !== undefined || t.dataset.wname !== undefined)) {
+    const pos = t.dataset.wp !== undefined, v = Number(t.value), ok = Number.isFinite(v) && v > 0;
+    if (pos) { const [i, d] = t.dataset.wp.split(':').map(Number), s = state.work.sections[i]; if (s && d >= 0 && d < 7) s.pallets[d] = ok ? Math.min(v, 999) : 0; }
+    else if (t.dataset.wmins !== undefined) { const s = state.work.sections[Number(t.dataset.wmins)]; if (s) s.mins = ok ? Math.min(v, 600) : 0; }
+    else { const s = state.work.sections[Number(t.dataset.wname)]; if (s) s.name = t.value.slice(0, 40); }
+    changed(); updateNumbers(); return;
+  }
+  if (t.dataset && (t.dataset.au !== undefined || t.dataset.ah !== undefined)) {
+    const u = t.dataset.au !== undefined, d = Number(u ? t.dataset.au : t.dataset.ah), v = Number(t.value);
+    if (d >= 0 && d < 7) state.actual[u ? 'units' : 'hours'][d] = Number.isFinite(v) && v > 0 ? v : 0;
+    changed(); updateProd(); return;
+  }
+  if (t.id === 'w-extra') { const v = Number(t.value); if (t.value !== '' && v >= 0 && v <= 240) { state.work.extra = v; changed(); updateNumbers(); } return; }
+  if (t.id === 'set-rate') { const v = Number(t.value); if (v >= 1) { state.settings.rate = v; changed(); updateNumbers(); } return; }
+  if (t.id === 'set-late') { if (TIME.test(t.value)) { state.settings.lateFrom = t.value; changed(); $('view').innerHTML = viewHTML(); updateNumbers(); } return; }
+  if (t.id === 'set-rest') { const v = Number(t.value); if (t.value !== '' && v >= 0 && v <= 24) { state.settings.rest = v; changed(); $('view').innerHTML = viewHTML(); updateNumbers(); } }
+});
+
+boot();
+})();
+</script>
+
+</body>
+</html>
